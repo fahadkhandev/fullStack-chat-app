@@ -4,12 +4,13 @@ import toast from 'react-hot-toast'
 import { LogOut } from 'lucide-react'
 import { io } from 'socket.io-client'
 
-const BASE_URL = import.meta.env.MODE ==="development" ?  'http://localhost:5001/api' : '/'
+const BASE_URL =
+    import.meta.env.MODE === 'development' ? 'http://localhost:5001/api' : '/'
 
 export const useAuthStore = create((set, get) => ({
     authUser: null,
     isSigningUp: false,
-    isLogingIng: false,
+    isLogingIn: false,
     isUpdatingProfile: false,
     isCheckingAuth: true,
     onlineUsers: [],
@@ -44,7 +45,7 @@ export const useAuthStore = create((set, get) => ({
     },
 
     login: async (data) => {
-        set({ isLogingIng: true })
+        set({ isLogingIn: true })
         try {
             const res = await axiosInstance.post('/auth/login', data)
             set({ authUser: res.data })
@@ -55,7 +56,7 @@ export const useAuthStore = create((set, get) => ({
             toast.error(error.response.data.message || 'Something went wrong!')
             console.log('Error in login', error)
         } finally {
-            set({ isLogingIng: false })
+            set({ isLogingIn: false })
         }
     },
     logout: async () => {
