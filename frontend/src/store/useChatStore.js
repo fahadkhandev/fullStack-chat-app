@@ -9,6 +9,9 @@ export const useChatStore = create((set, get) => ({
     selectedUser: null,
     isUsersLoading: false,
     isMessagesLoading: false,
+    isTyping: false,
+    typingUserId: null,
+    unreadMessages: {},
 
     getUsers: async () => {
         set({ isUsersLoading: true })
@@ -47,26 +50,65 @@ export const useChatStore = create((set, get) => ({
     },
 
     subscribeToMessages: () => {
-        const { selectedUser } = get()
-        if (!selectedUser) return
-
         const socket = useAuthStore.getState().socket
 
-        socket.on('newMessage', (newMessage) => {
-            const isMessageSentFromSelectedUser =
-                newMessage.senderId === selectedUser._id
-            if (!isMessageSentFromSelectedUser) return
+        // remove previous listeners to avoid duplicates
+        socket.off('newMessage')
+        socket.off('typing')
+        socket.off('stopTyping')
 
-            set({
-                messages: [...get().messages, newMessage],
-            })
+        socket.on('newMessage', (newMessage) => {
+            const { selectedUser, messages, unreadMessages } = get()
+
+            if (selectedUser?._id === newMessage.senderId) {
+                set({ messages: [...messages, newMessage] })
+            } else {
+                set({
+                    unreadMessages: {
+                        ...unreadMessages,
+                        [newMessage.senderId]:
+                            (unreadMessages[newMessage.senderId] || 0) + 1,
+                    },
+                })
+            }
+        })
+
+        // typing: set typingUserId to the sender's id
+        socket.on('typing', (senderId) => {
+            set({ typingUserId: senderId })
+        })
+
+        // stopTyping: only clear if it was the same user
+        socket.on('stopTyping', (senderId) => {
+            const { typingUserId } = get()
+            if (typingUserId === senderId) {
+                set({ typingUserId: null })
+            }
         })
     },
 
     unsubscribeFromMessages: () => {
         const socket = useAuthStore.getState().socket
         socket.off('newMessage')
+        socket.off('typing')
+        socket.off('stopTyping')
     },
 
-    setSelectedUser: (selectedUser) => set({ selectedUser }),
+    
+    setSelectedUser: (selectedUser) => {
+        // clear unread count when opening that chat
+        const { unreadMessages, typingUserId } = get()
+        if (selectedUser && unreadMessages[selectedUser._id]) {
+            const updated = { ...unreadMessages }
+            delete updated[selectedUser._id]
+            set({ unreadMessages: updated })
+        }
+
+        // also clear typing indicator if opening the chat of the typing user
+        if (selectedUser && typingUserId === selectedUser._id) {
+            set({ typingUserId: null })
+        }
+
+        set({ selectedUser })
+    },
 }))

@@ -10,7 +10,7 @@ const io = new Server(server, {
     },
 })
 
-export function getReceiverSocketId(userId){
+export function getReceiverSocketId(userId) {
     return userSocketMap[userId]
 }
 
@@ -24,6 +24,24 @@ io.on('connection', (socket) => {
     if (userId) userSocketMap[userId] = socket.id
 
     io.emit('getOnlineUsers', Object.keys(userSocketMap))
+
+   socket.on('typing', (receiverId) => {
+       const receiverSocketId = userSocketMap[receiverId]
+       if (receiverSocketId) {
+           io.to(receiverSocketId).emit('typing', socket.handshake.query.userId)
+       }
+   })
+
+   socket.on('stopTyping', (receiverId) => {
+       const receiverSocketId = userSocketMap[receiverId]
+       if (receiverSocketId) {
+           io.to(receiverSocketId).emit(
+               'stopTyping',
+               socket.handshake.query.userId
+           )
+       }
+   })
+
 
     socket.on('disconnect', () => {
         console.log('User disconnected:', socket.id)

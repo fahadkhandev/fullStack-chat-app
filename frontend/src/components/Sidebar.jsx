@@ -5,8 +5,15 @@ import SidebarSkeleton from './skeletons/SidebarSkeleton'
 import { Users } from 'lucide-react'
 
 export const Sidebar = () => {
-    const { getUsers, users, selectedUser, setSelectedUser, isUsersLoading } =
-        useChatStore()
+    const {
+        getUsers,
+        users,
+        selectedUser,
+        setSelectedUser,
+        isUsersLoading,
+        unreadMessages,
+        typingUserId,
+    } = useChatStore()
 
     const { onlineUsers } = useAuthStore()
     const [showOnlineOnly, setShowOnlineOnly] = useState(false)
@@ -50,11 +57,18 @@ export const Sidebar = () => {
             </div>
 
             <div className="overflow-y-auto w-full py-3">
-                {filteredUsers.map((user) => (
-                    <button
-                        key={user._id}
-                        onClick={() => setSelectedUser(user)}
-                        className={`
+                {[...filteredUsers]
+                    .sort((a, b) => {
+                        const aOnline = onlineUsers.includes(a._id)
+                        const bOnline = onlineUsers.includes(b._id)
+                        if (aOnline === bOnline) return 0
+                        return aOnline ? -1 : 1 // online first
+                    })
+                    .map((user) => (
+                        <button
+                            key={user._id}
+                            onClick={() => setSelectedUser(user)}
+                            className={`
               w-full p-3 flex items-center gap-3
               hover:bg-base-300 transition-colors
               ${
@@ -63,34 +77,48 @@ export const Sidebar = () => {
                       : ''
               }
             `}
-                    >
-                        <div className="relative mx-auto lg:mx-0">
-                            <img
-                                src={user.profilePic || '/avatar.png'}
-                                alt={user.name}
-                                className="size-12 object-cover rounded-full"
-                            />
-                            {onlineUsers.includes(user._id) && (
-                                <span
-                                    className="absolute bottom-0 right-0 size-3 bg-green-500 
-                  rounded-full ring-2 ring-zinc-900"
+                        >
+                            <div className="relative mx-auto lg:mx-0">
+                                <img
+                                    src={user.profilePic || '/avatar.png'}
+                                    alt={user.name}
+                                    className="size-12 object-cover rounded-full"
                                 />
-                            )}
-                        </div>
+                                {onlineUsers.includes(user._id) && (
+                                    <span
+                                        className="absolute bottom-0 right-0 size-3 bg-green-500 
+                  rounded-full ring-2 ring-zinc-900"
+                                    />
+                                )}
+                            </div>
 
-                        {/* User info - only visible on larger screens */}
-                        <div className="hidden lg:block text-left min-w-0">
-                            <div className="font-medium truncate">
-                                {user.fullName}
+                            {/* User info - only visible on larger screens */}
+                            <div className="hidden lg:block text-left min-w-0">
+                                <div className="font-medium truncate flex items-center justify-between w-full">
+                                    <span>{user.fullName}</span>
+                                    {unreadMessages[user._id] > 0 && (
+                                        <div className="ml-2 min-w-[20px] h-[20px] bg-green-500 text-white text-xs font-semibold rounded-full flex items-center justify-center shadow-sm">
+                                            {unreadMessages[user._id] > 9
+                                                ? '9+'
+                                                : unreadMessages[user._id]}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="text-sm text-zinc-400">
+                                    {typingUserId === user._id ? (
+                                        <span className="text-zinc-500 font-medium italic">
+                                            typing...
+                                        </span>
+                                    ) : onlineUsers.includes(user._id) ? (
+                                        'Online'
+                                    ) : (
+                                        'Offline'
+                                    )}
+                                </div>
                             </div>
-                            <div className="text-sm text-zinc-400">
-                                {onlineUsers.includes(user._id)
-                                    ? 'Online'
-                                    : 'Offline'}
-                            </div>
-                        </div>
-                    </button>
-                ))}
+                        </button>
+                    ))}
 
                 {filteredUsers.length === 0 && (
                     <div className="text-center text-zinc-500 py-4">

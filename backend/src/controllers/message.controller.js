@@ -56,12 +56,10 @@ export const sendMessage = async (req, res) => {
         })
         await newMessage.save()
 
-        //todo : socket.io
         const receiverSocketId = getReceiverSocketId(receiverId)
-        io.to(receiverSocketId).emit('newMessage' , newMessage)
+        io.to(receiverSocketId).emit('newMessage', newMessage)
 
         res.status(201).json(newMessage)
-
     } catch (error) {
         console.log('Erros is Send Message Controller : ', error.message)
         res.status(500).json({ error: 'Internal Server error' })

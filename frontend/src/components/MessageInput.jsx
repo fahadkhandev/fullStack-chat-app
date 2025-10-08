@@ -1,13 +1,63 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useChatStore } from '../store/useChatStore'
 import { Image, Send, X } from 'lucide-react'
+import { useAuthStore } from '../store/useAuthStore'
+
 import toast from 'react-hot-toast'
 
 const MessageInput = () => {
     const [text, setText] = useState('')
     const [imagePreview, setImagePreview] = useState(null)
     const fileInputRef = useRef(null)
-    const { sendMessage } = useChatStore()
+    const { sendMessage, selectedUser } = useChatStore()
+    const { socket } = useAuthStore()
+    const typingTimeoutRef = useRef(null)
+    const typingDelayRef = useRef(null)
+
+    //    const handleTyping = () => {
+    //        if (!selectedUser || !socket) return
+    //        socket.emit('typing', selectedUser._id)
+
+    //        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+    //        typingTimeoutRef.current = setTimeout(() => {
+    //            if (selectedUser && socket)
+    //                socket.emit('stopTyping', selectedUser._id)
+    //            typingTimeoutRef.current = null
+    //        }, 1000) // 1s of inactivity => stopTyping
+    //    }
+    const handleTyping = () => {
+        if (!selectedUser || !socket) return
+
+        // clear previous typingDelay timer
+        if (typingDelayRef.current) clearTimeout(typingDelayRef.current)
+
+        // start a short delay before showing "typing"
+        typingDelayRef.current = setTimeout(() => {
+            socket.emit('typing', selectedUser._id)
+            typingDelayRef.current = null
+        }, 500) // 0.5s delay before showing dots
+
+        // clear previous stopTyping timeout
+        if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+
+        // stop typing after 2.5 seconds of inactivity
+        typingTimeoutRef.current = setTimeout(() => {
+            if (selectedUser && socket) {
+                socket.emit('stopTyping', selectedUser._id)
+            }
+            typingTimeoutRef.current = null
+        }, 2500)
+    }
+
+    useEffect(() => {
+        return () => {
+            // cleanup: clear timeout and emit stopTyping when component unmounts
+            if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)
+            if (selectedUser && socket)
+                socket.emit('stopTyping', selectedUser._id)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
 
     const handleImageChange = (e) => {
         const file = e.target.files[0]
@@ -33,6 +83,8 @@ const MessageInput = () => {
         if (!text.trim() && !imagePreview) return
 
         try {
+            if (selectedUser && socket)
+                socket.emit('stopTyping', selectedUser._id)
             await sendMessage({
                 text: text.trim(),
                 image: imagePreview,
@@ -79,8 +131,12 @@ const MessageInput = () => {
                         className="w-full input input-bordered rounded-lg input-sm sm:input-md"
                         placeholder="Type a message..."
                         value={text}
-                        onChange={(e) => setText(e.target.value)}
+                        onChange={(e) => {
+                            setText(e.target.value)
+                            handleTyping()
+                        }}
                     />
+
                     <input
                         type="file"
                         accept="image/*"

@@ -7,6 +7,7 @@ import { ProfilePage } from './pages/ProfilePage'
 
 import { Routes, Route, Navigate, Link } from 'react-router-dom'
 import { useAuthStore } from './store/useAuthStore'
+import { useChatStore } from './store/useChatStore'
 import { useThemeStore } from './store/useThemeStore'
 import { useEffect } from 'react'
 
@@ -21,6 +22,12 @@ const App = () => {
     useEffect(() => {
         checkAuth()
     }, [checkAuth])
+    // ✅ Add this new effect BELOW the above one:
+    useEffect(() => {
+        if (authUser) {
+            useChatStore.getState().subscribeToMessages()
+        }
+    }, [authUser])
 
     console.log(authUser)
 
